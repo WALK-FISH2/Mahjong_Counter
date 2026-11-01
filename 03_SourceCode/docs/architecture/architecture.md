@@ -1562,32 +1562,61 @@ foreign ID
 
 # 46. 单牌例文件
 
+单牌例使用独立交换结果契约，不将 M9 `SavedResultSnapshot` 扩展为听牌容器：
+
 ```ts
+type SingleExampleResultSnapshot =
+  | {
+      kind: "evaluation";
+      contentType: "legal-win" | "cannot-win";
+      value: SavedResultSnapshot;
+    }
+  | {
+      kind: "ready-analysis";
+      mode: "ordinary" | "ignore-winning-tile";
+      preset: SerializableReadyAnalysisOutcome;
+      sessionRule?: SerializableReadyAnalysisOutcome;
+    };
+
 type SingleExampleFile = {
   format: "mahjong-example";
-  version: number;
+  version: typeof SINGLE_EXAMPLE_FORMAT_VERSION;
 
   name?: string;
-  calculator: PersistedCalculatorState;
-  resultSnapshot?: SavedResultSnapshot;
+  calculator: ShareableCalculatorState;
+  resultSnapshot: SingleExampleResultSnapshot;
+  view: { layer: "preset" | "session-rule" | "user-adjusted"; candidateId: string | null };
 
   ruleSnapshot: MinimalRuleSnapshot;
+  ruleRef: RuleRef;
   engineVersion: string;
   integrity: IntegrityDescriptor;
 };
 ```
 
+`SerializableReadyAnalysisOutcome` 是纯数据叶子 DTO，覆盖 `wait-analysis` / `discard-to-ready`，保留点炮/自摸 primary/alternate mode、全部 wait/discard candidates、`legal` / `pending-context` / `structural-only`、候选引用和展示/复现所需结果。不得将待条件或仅结构成立描述为合法胡牌。
+
+- evaluation 保留系统预设、本次规则、用户调整的既有三层语义；ready-analysis 保留 preset 与存在时的 temporary-rule/sessionRule 结果。
+- Calculator 输入显式投影；文件不携带其他 Saved、Draft、Preferences、Undo、Worker、编辑锁或本地当前 revision 身份。嵌套叶子 DTO 的 revision 不作为入站本地身份。
+- envelope 保留 exact RuleRef、Engine Version、MinimalRuleSnapshot、Integrity 及必要叶子格式版本；与 `SHARE_FORMAT_VERSION`、`SAVED_EXAMPLE_SCHEMA_VERSION`、`BACKUP_FORMAT_VERSION` 属于独立版本域。
+- 可复用现有叶子 DTO / Schema，但不能把 `mahjong-share` JSON 改名冒充单牌例文件，也不引入另一套临时 fallback 格式。
+- M9 SavedResultSnapshot 与 SavedExampleRecord 保存资格不变。cannot-win、Ready/Discard 文件有效不等于允许正式保存。
+
 导入：
 
 ```text
 选择文件
-→ 校验
-→ 预览
-→ 临时打开
-→ 用户主动保存（可选）
+→ resource limits → Schema → integrity → compatibility
+→ isolated preview
+→ Replace Guard（可保护当前本地 Draft，不提前写外部内容）
+→ 输入替换并建立新的本地 document identity / revision
+→ 受信 Engine + exact compatible Rule 重新分析
+→ 用户主动保存（仅重新分析满足既有保存资格时）
 ```
 
-不自动写入 Saved Example。
+文件结果只属于发送方提供的历史/展示事实，不直接成为本地 Engine 的已验证正式结果；不自动写入 Saved Example。exact Rule 或 Engine capability 不兼容时进入 T1016 只读历史预览，不切换最新规则、不执行历史 JS、不伪造重算。
+
+T1007 超长 Share URL 不截断，使用同一内容调用 T1010 生成上述正式 `mahjong-example` 文件；必须覆盖 legal-win、cannot-win、ready-analysis，并保留文字复制。
 
 ---
 

@@ -279,7 +279,7 @@ test('T1005 changing input while summary is open rejects stale sharing', async (
   expect(errors).toEqual([]);
 });
 
-test('T1007 large complete discard results safely require later single-example export; copy remains available', async ({
+test('T1007 large complete discard results use single-example fallback; copy remains available', async ({
   page,
 }) => {
   const errors = observe(page);

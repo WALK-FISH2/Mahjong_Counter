@@ -80,6 +80,7 @@ export function AppRoutes({
                 preferencesPort={calculatorRuntime?.preferencesPort}
                 localPreferences={calculatorRuntime?.localPreferences}
                 localData={calculatorRuntime?.localData}
+                dataTransfer={calculatorRuntime?.dataTransfer}
               />
             }
           />

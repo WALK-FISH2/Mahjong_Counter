@@ -9,6 +9,8 @@ import {
 } from '../../application/preferences';
 import type { WaitSortMode } from '../../application/ready-analysis';
 import type { LocalDataManagement } from '../../application/persistence/local-data-management';
+import type { DataTransferService } from '../../application/data-transfer/data-transfer-service';
+import { DataTransferPanel } from '../../features/data-transfer/DataTransferPanel';
 import {
   LocalDataSettings,
   PreferenceRecovery,
@@ -19,11 +21,13 @@ export function SettingsPage({
   preferencesPort,
   localPreferences,
   localData,
+  dataTransfer,
 }: Readonly<{
   onReplayOnboarding?: (() => Promise<unknown>) | undefined;
   preferencesPort?: CalculatorPreferencesPort | undefined;
   localPreferences?: ManagedCalculatorPreferencesPort | undefined;
   localData?: LocalDataManagement | undefined;
+  dataTransfer?: DataTransferService | undefined;
 }>) {
   const [waitSortMode, setLocalWaitSortMode] = useState<WaitSortMode>('highest-score');
   const [preferences, setPreferences] = useState(DEFAULT_CALCULATOR_PREFERENCES);
@@ -67,6 +71,7 @@ export function SettingsPage({
   return (
     <section className="page-shell" aria-labelledby="settings-title">
       <h1 id="settings-title">设置</h1>
+      {dataTransfer !== undefined && <DataTransferPanel service={dataTransfer} />}
       {error !== null && <p role="alert">{error}</p>}
       {localPreferences !== undefined && <PreferenceRecovery preferences={localPreferences} />}
       {preferencesPort !== undefined && (

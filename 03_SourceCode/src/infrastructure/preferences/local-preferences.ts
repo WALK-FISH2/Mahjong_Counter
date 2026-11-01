@@ -62,4 +62,7 @@ export class LocalPreferences implements CalculatorPreferencesPort {
   acceptCleared(): void {
     this.state.setState({ preferences: DEFAULT_CALCULATOR_PREFERENCES, warning: null });
   }
+  acceptRestored(value: CalculatorPreferences): void {
+    this.state.setState({ preferences: preferencesSchema.parse(value), warning: null });
+  }
 }

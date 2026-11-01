@@ -100,8 +100,13 @@ test('T919 two confirmations, M9 BackupExportPort failure and successful clear p
   expect(await records(page, 'savedExamples')).toEqual(saved);
   await page.getByRole('button', { name: '清除全部本地数据', exact: true }).click();
   await page.getByRole('button', { name: '已了解范围，继续' }).click();
+  await page.evaluate(() => {
+    HTMLAnchorElement.prototype.click = function () {
+      throw new Error('INJECTED_FILE_EXPORT_FAILURE');
+    };
+  });
   await page.getByRole('button', { name: '先导出完整备份再清除' }).click();
-  await expect(page.getByRole('alert')).toContainText('未清除任何数据');
+  await expect(page.getByRole('alert')).toContainText('INJECTED_FILE_EXPORT_FAILURE');
   expect(await records(page, 'savedExamples')).toEqual(saved);
   await page.getByRole('button', { name: '清除全部本地数据', exact: true }).click();
   await page.getByRole('button', { name: '已了解范围，继续' }).click();

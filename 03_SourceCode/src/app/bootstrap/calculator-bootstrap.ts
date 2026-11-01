@@ -77,6 +77,12 @@ import {
 import type { CalculatorDocument } from '../../domain/mahjong';
 import { createShareService, type ShareService } from '../../application/share/share-service';
 import { createShareCodec } from '../../infrastructure/share/share-codec';
+import {
+  createDataTransferService,
+  type DataTransferService,
+} from '../../application/data-transfer/data-transfer-service';
+import { DexieDataTransfer } from '../../infrastructure/db/dexie-data-transfer';
+import { browserFileExport, sha256Integrity } from '../../infrastructure/data-transfer/json-files';
 
 export type CalculatorRuntime = Readonly<{
   store: CalculatorStore;
@@ -92,6 +98,7 @@ export type CalculatorRuntime = Readonly<{
   encyclopediaRuleCases: readonly EncyclopediaRuleCase[];
   savedExamples: SavedExampleService;
   share?: ShareService;
+  dataTransfer?: DataTransferService;
   persistence?: Readonly<{
     storage: StorageCapability;
     drafts: DraftController;
@@ -217,6 +224,35 @@ export function loadCalculatorRuntime(): Promise<CalculatorRuntime> {
     });
     draftRef.current = draftController;
     await draftController.start();
+    const dataTransfer = createDataTransferService({
+      calculator: store,
+      rules: ruleRepository,
+      replaceGuard,
+      storage,
+      drafts: draftController,
+      data: new DexieDataTransfer({
+        db,
+        preferences: preferencesPort,
+        storage,
+        draftRule: async (ref) => {
+          const current = store.getState().rulePackage;
+          return current.manifest.ruleId === ref.ruleId &&
+            current.manifest.ruleVersion === ref.ruleVersion
+            ? current
+            : ruleRepository.getInstalledRule(ref);
+        },
+        fence: () => draftController.clearFence(),
+        now: () => Date.now(),
+        id: () => crypto.randomUUID(),
+      }),
+      files: browserFileExport,
+      integrity: sha256Integrity,
+      engineVersion: ENGINE_VERSION,
+      canUseRule: (rule) =>
+        canUseHistoricalRule(rule, ENGINE_VERSION, commonSimpleCapabilityRegistry),
+      id: () => crypto.randomUUID(),
+      now: () => new Date().toISOString(),
+    });
     const localData = createLocalDataManagement({
       data: new DexieLocalData({
         db,
@@ -226,11 +262,7 @@ export function loadCalculatorRuntime(): Promise<CalculatorRuntime> {
         now: () => Date.now(),
         estimate: () => navigator.storage?.estimate() ?? Promise.resolve({}),
       }),
-      backup: {
-        exportFullBackup() {
-          return Promise.reject(new Error('完整备份导出尚未接入（M10）；未清除任何数据。'));
-        },
-      },
+      backup: { exportFullBackup: dataTransfer.exportSafetyBackup },
       canManage: () => draftController.canEdit() && storage.state.getState().mode === 'persistent',
       suspend: () => draftController.suspend(),
       resume: () => draftController.resume(),
@@ -263,6 +295,7 @@ export function loadCalculatorRuntime(): Promise<CalculatorRuntime> {
       canUseRule: (rule) =>
         canUseHistoricalRule(rule, ENGINE_VERSION, commonSimpleCapabilityRegistry),
       isEngineError: () => engineErrorRecovery.getState().status === 'error',
+      singleExampleExport: { files: browserFileExport, integrity: sha256Integrity },
     });
     return Object.freeze({
       store,
@@ -277,6 +310,7 @@ export function loadCalculatorRuntime(): Promise<CalculatorRuntime> {
       replaceGuard,
       savedExamples,
       share,
+      dataTransfer,
       persistence: { storage, drafts: draftController, history },
       readyAnalysisService,
       engineErrorRecovery,

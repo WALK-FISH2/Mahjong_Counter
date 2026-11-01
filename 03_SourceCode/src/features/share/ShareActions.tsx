@@ -34,6 +34,7 @@ export function ShareActions({
   const [url, setUrl] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [exportFile, setExportFile] = useState(false);
   useEffect(() => {
     let active = true;
     if (preferences !== undefined)
@@ -53,7 +54,8 @@ export function ShareActions({
     setNotice(
       `操作未完成，未生成分享：${e instanceof ShareError ? e.code : '数据无效或浏览器能力不可用'}。可尝试文字复制。`,
     );
-  const prepare = async () => {
+  const prepare = async (file = false) => {
+    setExportFile(file);
     setBusy(true);
     setNotice(null);
     setUrl(null);
@@ -74,6 +76,13 @@ export function ShareActions({
     try {
       if (calculator.getState() !== pending.state)
         throw new ShareError('SHARE_UNFINISHED_OR_STALE');
+      if (exportFile) {
+        await service.exportSingle(pending.payload);
+        setNotice(
+          '已生成正式单牌例 JSON，请确认下载已保存在设备中。Hash 仅校验完整性，不证明来源。',
+        );
+        return;
+      }
       const result = await service.encode(pending.payload, window.location.href);
       if (calculator.getState() !== pending.state)
         throw new ShareError('SHARE_UNFINISHED_OR_STALE');
@@ -84,10 +93,12 @@ export function ShareActions({
         setNotice(
           'SHARE_COMPRESSION_UNAVAILABLE：此浏览器不支持所需压缩能力，未生成分享链接。文字复制仍可用。',
         );
-      else
+      else {
+        await service.exportSingle(pending.payload);
         setNotice(
-          'single-example-fallback-required：完整链接超过项目安全长度，需要改用单牌例 JSON。正式单牌例导出尚未接入；没有截断链接，文字复制仍可用。',
+          'single-example-fallback-required：完整链接超过项目安全长度，已改用正式 mahjong-example 单牌例 JSON；没有截断链接，文字复制仍可用。请确认下载已保存。',
         );
+      }
     } catch (e) {
       error(e);
     } finally {
@@ -131,9 +142,14 @@ export function ShareActions({
         复制结果
       </button>
       {shareAllowed && (
-        <button type="button" disabled={busy} onClick={() => void prepare()}>
-          分享链接
-        </button>
+        <>
+          <button type="button" disabled={busy} onClick={() => void prepare()}>
+            分享链接
+          </button>
+          <button type="button" disabled={busy} onClick={() => void prepare(true)}>
+            导出单牌例 JSON
+          </button>
+        </>
       )}
       {notice !== null && <p role="status">{notice}</p>}
       {text !== null && (
@@ -183,7 +199,7 @@ export function ShareActions({
             ))}
           <p>分享后他人可看到完整牌面、规则版本、结果层及调整。</p>
           <button type="button" disabled={busy} onClick={() => void confirm()}>
-            确认生成分享链接
+            {exportFile ? '确认导出单牌例' : '确认生成分享链接'}
           </button>
         </ShareDialog>
       )}

@@ -33,9 +33,21 @@ export class DexieRuleSnapshots implements RuleSnapshotPort {
   }
   async load(record: SavedExampleRecord): Promise<RulePackageDefinition | null> {
     return persistenceOperation(async () => {
-      const raw = await this.db.ruleSnapshots.get(
+      let raw = await this.db.ruleSnapshots.get(
         `s:${record.resultSnapshot.display.ruleContentHash}`,
       );
+      // Imported snapshot IDs are local, freshly allocated IDs, not foreign IDs.
+      if (raw === undefined) {
+        const candidates = await this.db.ruleSnapshots
+          .where('[ruleRef.ruleId+ruleRef.ruleVersion]')
+          .equals([record.ruleRef.ruleId, record.ruleRef.ruleVersion])
+          .toArray();
+        raw = candidates.find(
+          (value) =>
+            parseRuleSnapshot(value).payload.manifest.contentHash ===
+            record.resultSnapshot.display.ruleContentHash,
+        );
+      }
       if (raw === undefined) return null;
       const snapshot = decodePersistence(parseRuleSnapshot, raw);
       if (

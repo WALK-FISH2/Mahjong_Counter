@@ -202,7 +202,10 @@ export function createDraftController(
     }
   });
   async function check(): Promise<void> {
-    if (disposed || suspended || checking || transferring) return;
+    if (disposed || checking || transferring) return;
+    // A suspended destructive operation still renews its lease while awaiting backup readback.
+    // No Calculator/Draft writes or new ownership claims are permitted by this renewal.
+    if (suspended && state.getState().role !== 'primary') return;
     checking = true;
     try {
       if (state.getState().role !== 'primary' && input.now() < claimAfter) return;
@@ -295,6 +298,7 @@ export function createDraftController(
   return {
     state,
     canEdit,
+    editorIdentity: () => `${input.owner}:${leaseToken}`,
     flush,
     async protectCurrentDraft(this: void, document: CalculatorDocument) {
       input.storage.requirePersistence();
@@ -319,12 +323,18 @@ export function createDraftController(
       }
     },
     async suspend(this: void) {
+      await flush();
       suspended = true;
       clearTimeout(timer);
       await queue;
     },
     resume(this: void) {
       suspended = false;
+    },
+    async reloadAfterImport(this: void) {
+      input.calculator.getState().cancelAnalysis();
+      input.history.withoutHistory(() => input.examples.restoreEditingOrigin(null));
+      await acquire();
     },
     clearFence() {
       if (current === null) throw new DraftOwnershipError();

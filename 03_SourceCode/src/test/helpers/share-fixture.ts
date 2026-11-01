@@ -38,7 +38,10 @@ class ShareLoopback implements EngineWorkerPort {
     this.listener = undefined;
   }
 }
-export function shareFixture(document = persistenceDocument) {
+export function shareFixture(
+  document = persistenceDocument,
+  singleExampleExport?: Parameters<typeof createShareService>[0]['singleExampleExport'],
+) {
   const f = persistenceFixture(document);
   const controls = { writable: true, protect: true, engineError: false, protected: 0 };
   const guard = createCalculatorReplaceGuard(
@@ -66,6 +69,7 @@ export function shareFixture(document = persistenceDocument) {
     engineVersion: ENGINE_VERSION,
     canUseRule: () => true,
     isEngineError: () => controls.engineError,
+    ...(singleExampleExport === undefined ? {} : { singleExampleExport }),
   });
   return { ...f, service, controls, ready };
 }

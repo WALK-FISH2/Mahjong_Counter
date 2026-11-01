@@ -29,6 +29,8 @@ import {
   type ShareRuleInfo,
 } from './share-models';
 import { formatEvaluationText, type TextFormat } from '../result-text/result-text-formatter';
+import { canonicalJson, createSingleExample } from '../data-transfer/exchange-files';
+import type { FileExportPort, IntegrityPort } from '../data-transfer/ports';
 
 export function projectShareCalculator(document: CalculatorDocument): ShareableCalculatorState {
   return shareableCalculatorSchema.parse({
@@ -126,6 +128,7 @@ export function createShareService(
     engineVersion: string;
     canUseRule: (rule: RulePackageDefinition) => boolean;
     isEngineError: () => boolean;
+    singleExampleExport?: Readonly<{ files: FileExportPort; integrity: IntegrityPort }>;
   }>,
 ) {
   const origin = createAppStore<{ payload: SharePayloadV1 | null }>(() => ({ payload: null }));
@@ -297,6 +300,19 @@ export function createShareService(
       if (captured !== input.calculator.getState())
         throw new ShareError('SHARE_UNFINISHED_OR_STALE');
       return result;
+    },
+    async exportSingle(payload: SharePayloadV1) {
+      assertEngine();
+      const captured = issued.get(payload);
+      if (captured === undefined || captured !== input.calculator.getState())
+        throw new ShareError('SHARE_UNFINISHED_OR_STALE');
+      const output = input.singleExampleExport;
+      if (output === undefined) throw new Error('SINGLE_EXPORT_UNAVAILABLE');
+      const file = await createSingleExample(payload, captured.rulePackage, output.integrity);
+      assertEngine();
+      if (captured !== input.calculator.getState())
+        throw new ShareError('SHARE_UNFINISHED_OR_STALE');
+      await output.files.write('mahjong-example.json', canonicalJson(file));
     },
     preview: async (encoded: string) => previewPayload(await input.codec.decode(encoded)),
     open,
