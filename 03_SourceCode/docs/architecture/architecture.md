@@ -1466,12 +1466,15 @@ RULE_VERSION
 
 ---
 
-# 43. 完整备份
+# 43. Backup 文件：Full / Selected
+
+`mahjong-backup` 是同一长期格式族。`BACKUP_FORMAT_VERSION = 2`，新版必须使用显式 `scope` 判别，不根据缺失字段猜测权限。
 
 ```ts
 type FullBackup = {
   format: "mahjong-backup";
-  version: number;
+  version: 2;
+  scope: "full";
   exportedAt: string;
   appVersion: string;
 
@@ -1486,6 +1489,30 @@ type FullBackup = {
 ```
 
 v0.1.0～v1.0.0 不生成真实 `customRules` 数据，但 Schema 可预留未来扩展字段。
+
+```ts
+type SelectedBackup = {
+  format: "mahjong-backup";
+  version: 2;
+  scope: "selected";
+  exportedAt: string;
+  appVersion: string;
+  singleExampleFormatVersion: typeof SINGLE_EXAMPLE_FORMAT_VERSION;
+  savedExamples: ExportedSavedExample[];
+  ruleSnapshots: ExportedRuleSnapshot[];
+  integrity: IntegrityDescriptor;
+};
+type BackupFileV2 = FullBackup | SelectedBackup;
+```
+
+- Full 保持 Saved/Trash/唯一 Draft/Settings/Rule Snapshots 完整语义，可 Preview、Merge、Full Restore，并作为恢复/清除前安全备份。
+- Selected 仅含用户显式选择的 Saved 及准确 RuleRef/contentHash 对应的必要 MinimalRuleSnapshot；共享快照去重，不含无关快照、未选 Saved、Trash、Draft、Settings、lease/token、Undo、Worker/UI runtime。保留记录的历史结果和版本；文件 ID 只是 foreign ID，不授予本地覆盖权。
+- Selected 按 selection → dependency closure → 一致性快照 → DTO → Schema → integrity → export 构造，不能先生成 Full 再删字段。选择为空或已选记录改变/删除应明确失败或重新确认。
+- Saved 与依赖快照使用同一个 IndexedDB readonly transaction 读取；选择确认绑定读取的记录版本，不导出混合时间点。
+- Selected 仅允许验证、Preview、Merge Import。Schema 类型与 Application Use Case 必须拒绝 Full Restore、replace-all、清空未包含数据和任何完整安全备份证明；不能只隐藏按钮。
+- v1 读取器路径仅接受旧 strict Full Schema（无 scope），完整性按原始 v1 内容验证后在内存中显式补充 `scope: full`，保留原始版本和文件内容。不把 v1 扩展为 Selected，也不把旧文件标称为 v2；新导出一律 v2。未知关键版本仍只读，不猜测。
+- Full Restore 沿用 §44 与 T1013/T1014：校验 → 预览 → 当前完整安全备份 → 实际文件回读/完整性与内容一致性 → 并发和编辑权复核 → 最终确认 → staging → transaction → commit。
+- Full/Selected/Single 及超长分享文件降级均须在下载前展示类型、包含/不包含范围、普通可解析 JSON 未加密、Hash 不验证身份及保管/分享责任；取消不生成文件。安全备份也不能跳过披露或回读。
 
 ---
 

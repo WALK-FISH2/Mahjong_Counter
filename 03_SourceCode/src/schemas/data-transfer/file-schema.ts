@@ -146,12 +146,59 @@ export const backupDataSchema = z
 export const fullBackupSchema = backupDataSchema.safeExtend({
   format: z.literal('mahjong-backup'),
   version: z.literal(BACKUP_FORMAT_VERSION),
+  scope: z.literal('full'),
   exportedAt: z.iso.datetime(),
   appVersion: idSchema,
   integrity: integritySchema,
 });
 export type BackupData = z.infer<typeof backupDataSchema>;
 export type FullBackup = z.infer<typeof fullBackupSchema>;
+export const legacyFullBackupSchema = backupDataSchema.safeExtend({
+  format: z.literal('mahjong-backup'),
+  version: z.literal(1),
+  exportedAt: z.iso.datetime(),
+  appVersion: idSchema,
+  integrity: integritySchema,
+});
+export const selectedDataSchema = z
+  .strictObject({
+    savedExamples: z.array(savedExampleSchema).min(1),
+    ruleSnapshots: z.array(ruleSnapshotSchema).min(1),
+  })
+  .superRefine((data, ctx) => {
+    const used = new Set<string>();
+    for (const record of data.savedExamples) {
+      const matches = data.ruleSnapshots.filter(
+        (s) =>
+          s.ruleRef.ruleId === record.ruleRef.ruleId &&
+          s.ruleRef.ruleVersion === record.ruleRef.ruleVersion &&
+          s.payload.manifest.contentHash === record.resultSnapshot.display.ruleContentHash,
+      );
+      if (matches.length !== 1)
+        ctx.addIssue({ code: 'custom', message: 'Selected exact snapshot missing or duplicated' });
+      for (const s of matches) used.add(s.snapshotId);
+    }
+    if (
+      used.size !== data.ruleSnapshots.length ||
+      new Set(data.savedExamples.map((r) => r.id)).size !== data.savedExamples.length
+    )
+      ctx.addIssue({ code: 'custom', message: 'Unrelated snapshot or duplicate selected record' });
+  });
+export const selectedBackupSchema = selectedDataSchema.safeExtend({
+  format: z.literal('mahjong-backup'),
+  version: z.literal(BACKUP_FORMAT_VERSION),
+  scope: z.literal('selected'),
+  exportedAt: z.iso.datetime(),
+  appVersion: idSchema,
+  singleExampleFormatVersion: z.literal(SINGLE_EXAMPLE_FORMAT_VERSION),
+  integrity: integritySchema,
+});
+export const backupFileSchema = z.union([fullBackupSchema, selectedBackupSchema]);
+export type SelectedData = z.infer<typeof selectedDataSchema>;
+export type BackupFile = z.infer<typeof backupFileSchema>;
+// Reader normalization adds authority explicitly without relabeling the original format version.
+export type ReadableBackup =
+  BackupFile | (z.infer<typeof legacyFullBackupSchema> & Readonly<{ scope: 'full' }>);
 export function parseBackupData(input: unknown): BackupData {
   assertExternalResources(input);
   return backupDataSchema.parse(input);

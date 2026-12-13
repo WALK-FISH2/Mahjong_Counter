@@ -1,3 +1,4 @@
+import { acceptExportConsent } from './export-consent';
 import { expect, test, type Page, type Download } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -79,6 +80,7 @@ async function single(page: Page) {
   await page.getByRole('button', { name: '导出单牌例 JSON', exact: true }).click();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: '确认导出单牌例', exact: true }).click();
+  await acceptExportConsent(page);
   const d = await download;
   expect(d.suggestedFilename()).toBe('mahjong-example.json');
   return text(d);
@@ -86,6 +88,7 @@ async function single(page: Page) {
 async function backup(page: Page) {
   const event = page.waitForEvent('download');
   await page.getByRole('button', { name: '导出完整备份', exact: true }).click();
+  await acceptExportConsent(page);
   return text(await event);
 }
 
@@ -133,6 +136,7 @@ test('T1008-T1014 full backup, repeated merge collision, failed safety export, r
   const json = await backup(page);
   const p = await inspectFile(json, integrity);
   expect(p.kind).toBe('backup');
+  if (p.backup?.scope !== 'full') throw new Error('Expected Full Backup');
   expect(p.backup?.savedExamples).toHaveLength(1);
   expect(p.backup?.draft).not.toHaveProperty('lease');
   await upload(page, json);
@@ -154,11 +158,13 @@ test('T1008-T1014 full backup, repeated merge collision, failed safety export, r
     };
   });
   await page.getByRole('button', { name: '覆盖恢复', exact: true }).click();
+  await acceptExportConsent(page);
   await expect(page.getByText(/INJECTED_EXPORT_FAILURE/)).toBeVisible();
   expect(await records(page)).toEqual(before);
   const safety = page.waitForEvent('download');
   page.once('dialog', (d) => d.accept());
   await page.getByRole('button', { name: '覆盖恢复', exact: true }).click();
+  await acceptExportConsent(page);
   const safetyText = await text(await safety);
   expect((await inspectFile(safetyText, integrity)).backup?.savedExamples).toHaveLength(3);
   await page.getByLabel('回读安全备份').setInputFiles({
@@ -197,6 +203,7 @@ test('T1014 real IndexedDB fault aborts destructive transaction without partial 
   const safety = page.waitForEvent('download');
   page.once('dialog', (d) => d.accept());
   await page.getByRole('button', { name: '覆盖恢复', exact: true }).click();
+  await acceptExportConsent(page);
   const safetyText = await text(await safety);
   await page.getByLabel('回读安全备份').setInputFiles({
     name: 'backup.json',
@@ -252,6 +259,7 @@ test('T1007 long ready URL uses real single example, with text still available',
   await expect(summary).toContainText('ready-analysis');
   const download = page.waitForEvent('download');
   await summary.getByRole('button', { name: '确认生成分享链接' }).click();
+  await acceptExportConsent(page);
   const json = await text(await download);
   const p = await inspectFile(json, integrity);
   expect(p.single?.resultSnapshot.kind).toBe('ready-analysis');
@@ -284,6 +292,7 @@ for (const kind of ['legal-win', 'cannot-win'] as const)
     await expect(summary).toContainText(kind);
     const event = page.waitForEvent('download');
     await summary.getByRole('button', { name: '确认生成分享链接' }).click();
+    await acceptExportConsent(page);
     const file = await inspectFile(await text(await event), integrity);
     expect(file.single?.resultSnapshot).toMatchObject({ kind: 'evaluation', contentType: kind });
     await expect(page.getByRole('textbox', { name: '分享 URL' })).toHaveCount(0);
@@ -303,6 +312,7 @@ test('T1013 cancelled safety readback leaves original DB; T919 real backup port 
   const before = await records(page);
   const first = page.waitForEvent('download');
   await page.getByRole('button', { name: '覆盖恢复', exact: true }).click();
+  await acceptExportConsent(page);
   await first;
   await page.getByRole('button', { name: '取消破坏性操作' }).click();
   await expect(page.getByText(/SAFETY_BACKUP_NOT_CONFIRMED/)).toBeVisible();
@@ -312,6 +322,7 @@ test('T1013 cancelled safety readback leaves original DB; T919 real backup port 
   await page.getByRole('button', { name: '已了解范围，继续' }).click();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: '先导出完整备份再清除' }).click();
+  await acceptExportConsent(page);
   const safety = await text(await download);
   expect(await records(page)).toEqual(before);
   await page.getByLabel('回读安全备份').setInputFiles({
@@ -341,6 +352,7 @@ test('T1007 wait-analysis long URL exports its full result without automatically
   await expect(summary).toContainText('ready-analysis');
   const download = page.waitForEvent('download');
   await summary.getByRole('button', { name: '确认生成分享链接' }).click();
+  await acceptExportConsent(page);
   const p = await inspectFile(await text(await download), integrity);
   expect(p.single?.format).toBe('mahjong-example');
   expect(p.single?.resultSnapshot).toMatchObject({
@@ -372,6 +384,7 @@ test('T1013/T1014 real second-tab takeover invalidates pending safety readback b
   });
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: '覆盖恢复', exact: true }).click();
+  await acceptExportConsent(page);
   const safe = await text(await download);
   const other = await context.newPage();
   const otherErrors = observe(other);

@@ -278,6 +278,7 @@ describe('Batch 23 backup / merge / restore', () => {
     const text = await backup(f);
     const preview = await inspectFile(text, sha256Integrity);
     expect(preview.kind).toBe('backup');
+    if (preview.backup?.scope !== 'full') throw new Error('Expected Full Backup');
     expect(preview.backup?.savedExamples).toHaveLength(1);
     expect(preview.backup?.trashExamples).toHaveLength(1);
     expect(preview.backup?.draft).not.toHaveProperty('lease');

@@ -14,6 +14,7 @@ import type { DataTransferPort, FileExportPort, IntegrityPort } from './ports';
 import {
   canonicalJson,
   createFullBackup,
+  createSelectedBackup,
   inspectFile,
   ruleFromSnapshot,
   type FilePreview,
@@ -93,6 +94,7 @@ export function createDataTransferService(
     }
   >();
   let busy = false;
+  const exportRecords = new WeakMap<SavedExampleRecord, string>();
   const safety = createAppStore<{ pending: boolean }>(() => ({ pending: false }));
   let confirmation: { text: string; resolve: () => void; reject: (error: Error) => void } | null =
     null;
@@ -148,8 +150,10 @@ export function createDataTransferService(
         preview.backup.ruleSnapshots.some((s) => !input.canUseRule(ruleFromSnapshot(s.payload))) ||
         [
           ...preview.backup.savedExamples,
-          ...preview.backup.trashExamples,
-          ...(preview.backup.draft?.editingOrigin ? [preview.backup.draft.editingOrigin] : []),
+          ...(preview.backup.scope === 'full' ? preview.backup.trashExamples : []),
+          ...(preview.backup.scope === 'full' && preview.backup.draft?.editingOrigin
+            ? [preview.backup.draft.editingOrigin]
+            : []),
         ].some((r) => r.engineVersion !== input.engineVersion))
     )
       return Object.freeze({
@@ -188,7 +192,10 @@ export function createDataTransferService(
     const text = canonicalJson(file);
     const checked = await inspectFile(text, input.integrity);
     if (checked.kind !== 'backup') throw new Error('BACKUP_VERIFICATION_FAILED');
-    await input.files.write('mahjong-backup.json', text);
+    await input.files.write('mahjong-backup.json', text, () => {
+      input.storage.requirePersistence();
+      return Promise.resolve();
+    });
     if (requireReadback) {
       if (confirmation !== null) throw new Error('SAFETY_BACKUP_BUSY');
       await new Promise<void>((resolve, reject) => {
@@ -200,6 +207,24 @@ export function createDataTransferService(
   }
   return Object.freeze({
     preview,
+    async listExportable() {
+      const records = await input.data.listSaved();
+      records.forEach((r) => exportRecords.set(r, canonicalJson(r)));
+      return records;
+    },
+    async exportSelected(records: readonly SavedExampleRecord[]) {
+      if (!records.length || records.some((r) => exportRecords.get(r) !== canonicalJson(r)))
+        throw new Error('EXPORT_SELECTION_REQUIRED');
+      const data = await input.data.readSelected(records);
+      const file = await createSelectedBackup(data, input.integrity, input.now());
+      const text = canonicalJson(file);
+      if ((await inspectFile(text, input.integrity)).kind !== 'backup')
+        throw new Error('EXPORT_INVALID');
+      await input.files.write('mahjong-selected.json', text, async () => {
+        if (canonicalJson(await input.data.readSelected(records)) !== canonicalJson(data))
+          throw new Error('EXPORT_SELECTION_CHANGED');
+      });
+    },
     safety,
     cancelSafetyBackup,
     async verifySafetyBackup(text: string) {
@@ -209,6 +234,7 @@ export function createDataTransferService(
       if (
         checked.kind !== 'backup' ||
         checked.backup === null ||
+        checked.backup.scope !== 'full' ||
         canonicalJson(checked.backup) !== pending.text
       )
         throw new Error('SAFETY_BACKUP_MISMATCH');
@@ -218,13 +244,16 @@ export function createDataTransferService(
       pending.resolve();
     },
     async exportSafetyBackup() {
+      input.storage.requirePersistence();
       const before = await input.data.read();
       await exportData(before, true);
       await input.data.assertCurrent(before);
     },
     async exportFullBackup() {
-      // Clear Data already suspends/protects its current Draft before invoking this port.
+      // A quota failure can leave the database readable but the persisted Draft stale.
+      input.storage.requirePersistence();
       await input.drafts.flush();
+      input.storage.requirePersistence();
       await exportData(await input.data.read());
     },
     async openSingle(value: FilePreview, confirm: ReplaceCalculatorConfirmation) {
@@ -258,6 +287,8 @@ export function createDataTransferService(
       try {
         const checked = await validated(value);
         if (checked.backup === null) throw new Error('FULL_BACKUP_REQUIRED');
+        if (mode === 'restore' && checked.backup.scope !== 'full')
+          throw new Error('SELECTED_CANNOT_RESTORE');
         input.storage.requirePersistence();
         const previewBaseline = issued.get(value)?.baseline;
         if (previewBaseline === null || previewBaseline === undefined)
@@ -285,7 +316,19 @@ export function createDataTransferService(
         await input.drafts.suspend();
         suspended = true;
         input.storage.requirePersistence();
-        const staged = remapBackup(checked.backup, input.id);
+        // Merge staging retains local-only fields; they are never added to a Selected file.
+        const staged = remapBackup(
+          checked.backup.scope === 'full'
+            ? checked.backup
+            : {
+                savedExamples: checked.backup.savedExamples,
+                ruleSnapshots: checked.backup.ruleSnapshots,
+                trashExamples: [],
+                draft: null,
+                settings: before.settings,
+              },
+          input.id,
+        );
         await input.data.commit(staged, before, mode);
         if (mode === 'restore') await input.drafts.reloadAfterImport();
         return true;

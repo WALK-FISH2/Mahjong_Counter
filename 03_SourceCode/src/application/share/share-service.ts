@@ -312,7 +312,12 @@ export function createShareService(
       assertEngine();
       if (captured !== input.calculator.getState())
         throw new ShareError('SHARE_UNFINISHED_OR_STALE');
-      await output.files.write('mahjong-example.json', canonicalJson(file));
+      await output.files.write('mahjong-example.json', canonicalJson(file), () => {
+        assertEngine();
+        if (captured !== input.calculator.getState())
+          throw new ShareError('SHARE_UNFINISHED_OR_STALE');
+        return Promise.resolve();
+      });
     },
     preview: async (encoded: string) => previewPayload(await input.codec.decode(encoded)),
     open,

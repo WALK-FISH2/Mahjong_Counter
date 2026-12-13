@@ -1786,7 +1786,7 @@ Gate 证据：`docs/verification/m9/gate.md`
 
 ## T1018 实现选择性批量导出
 
-- 状态：TODO
+- 状态：DONE
 - 目标：导出用户明确选择的一组 Saved Example。
 - 依赖：T902、T1008
 - 验收：
@@ -1798,7 +1798,7 @@ Gate 证据：`docs/verification/m9/gate.md`
 
 ## T1019 实现普通 JSON 内容与保管责任提示
 
-- 状态：TODO
+- 状态：DONE
 - 目标：所有 Full/Selected/Single JSON 导出前展示一致的非加密与保管提示。
 - 依赖：T1009、T1010、T1018
 - 验收：提示文件内容范围、普通 JSON 未加密和用户保管责任；取消后不生成文件。
@@ -1807,11 +1807,13 @@ Gate 证据：`docs/verification/m9/gate.md`
 
 ### M10 Gate
 
-- [ ] T1001～T1019 完成
-- [ ] Share/Backup/Import roundtrip 通过
-- [ ] 导入失败不破坏现有数据
-- [ ] 超长分享不生成损坏 URL
-- [ ] Full / Selected Batch / Single Example 导出及 JSON 保管提示通过
+- [x] T1001～T1019 完成
+- [x] Share/Backup/Import roundtrip 通过
+- [x] 导入失败不破坏现有数据
+- [x] 超长分享不生成损坏 URL
+- [x] Full / Selected Batch / Single Example 导出及 JSON 保管提示通过
+
+Gate 证据：[M10 Gate：PASS](../verification/m10/gate.md)
 
 ---
 

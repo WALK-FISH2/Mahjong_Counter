@@ -1,3 +1,4 @@
+import { acceptExportConsent } from './export-consent';
 import { expect, test, type Page } from '@playwright/test';
 
 async function savedExample(page: Page) {
@@ -106,6 +107,7 @@ test('T919 two confirmations, M9 BackupExportPort failure and successful clear p
     };
   });
   await page.getByRole('button', { name: '先导出完整备份再清除' }).click();
+  await acceptExportConsent(page);
   await expect(page.getByRole('alert')).toContainText('INJECTED_FILE_EXPORT_FAILURE');
   expect(await records(page, 'savedExamples')).toEqual(saved);
   await page.getByRole('button', { name: '清除全部本地数据', exact: true }).click();

@@ -1,3 +1,4 @@
+import { acceptExportConsent } from './export-consent';
 import { expect, test, type Page } from '@playwright/test';
 import { deflateSync, inflateSync } from 'node:zlib';
 import { parseSharePayload } from '../src/schemas/share/share-payload-schema';
@@ -290,6 +291,7 @@ test('T1007 large complete discard results use single-example fallback; copy rem
   const summary = page.getByRole('dialog', { name: '分享前摘要' });
   await expect(summary).toContainText('ready-analysis');
   await summary.getByRole('button', { name: '确认生成分享链接' }).click();
+  await acceptExportConsent(page);
   await expect(page.getByText(/single-example-fallback-required/u)).toBeVisible();
   await expect(page.getByRole('textbox', { name: '分享 URL' })).toHaveCount(0);
   await page.getByRole('button', { name: '复制结果', exact: true }).first().click();

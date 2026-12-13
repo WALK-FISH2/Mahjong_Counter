@@ -9,11 +9,14 @@ import {
 } from '../../application/data-transfer/exchange-files';
 import { formatShareText } from '../../application/result-text/result-text-formatter';
 import { FILE_INPUT_LIMITS } from '../../schemas/external-input/resources';
+import type { SavedExampleRecord } from '../../application/examples/persistence-models';
 
 export function DataTransferPanel({ service }: Readonly<{ service: DataTransferService }>) {
   const [preview, setPreview] = useState<FilePreview | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [records, setRecords] = useState<readonly SavedExampleRecord[] | null>(null);
+  const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
   const navigate = useNavigate();
   const safety = useStore(service.safety);
   useEffect(() => () => service.cancelSafetyBackup(), [service]);
@@ -33,6 +36,59 @@ export function DataTransferPanel({ service }: Readonly<{ service: DataTransferS
   return (
     <section aria-label="备份与导入">
       <h2>备份与导入</h2>
+      <button
+        disabled={busy}
+        onClick={() =>
+          void run(async () => {
+            setRecords(await service.listExportable());
+            setSelection(new Set());
+          })
+        }
+      >
+        选择牌例导出
+      </button>
+      {records !== null && (
+        <section aria-label="选择性导出">
+          <p>仅选择已保存牌例；不支持选择草稿、回收站或设置。</p>
+          {records.length === 0 && <p>没有可导出的已保存牌例。</p>}
+          {records.map((r, i) => (
+            <label key={r.id} style={{ display: 'block' }}>
+              <input
+                type="checkbox"
+                checked={selection.has(r.id)}
+                disabled={busy}
+                onChange={(e) => {
+                  const next = new Set(selection);
+                  if (e.target.checked) next.add(r.id);
+                  else next.delete(r.id);
+                  setSelection(next);
+                }}
+              />
+              {i + 1}. {r.name}
+            </label>
+          ))}
+          <button
+            disabled={busy || selection.size === 0}
+            onClick={() =>
+              void run(async () => {
+                await service.exportSelected(records.filter((r) => selection.has(r.id)));
+                setNotice('所选牌例文件已生成，请确认下载已保存。');
+              })
+            }
+          >
+            导出所选牌例
+          </button>
+          <button
+            disabled={busy}
+            onClick={() => {
+              setRecords(null);
+              setSelection(new Set());
+            }}
+          >
+            取消选择
+          </button>
+        </section>
+      )}
       {safety.pending && (
         <ShareDialog title="校验安全备份" onClose={service.cancelSafetyBackup}>
           <p>
@@ -137,19 +193,28 @@ export function DataTransferPanel({ service }: Readonly<{ service: DataTransferS
                 mahjong-backup / version {preview.backup.version} / App {preview.backup.appVersion}
               </p>
               <p>
-                已保存 {preview.backup.savedExamples.length}；回收站{' '}
-                {preview.backup.trashExamples.length}；草稿 {preview.backup.draft === null ? 0 : 1}
-                ；规则快照 {preview.backup.ruleSnapshots.length}；含设置。
+                已保存 {preview.backup.savedExamples.length}；规则快照{' '}
+                {preview.backup.ruleSnapshots.length}；范围 {preview.backup.scope}。
+                {preview.backup.scope === 'full'
+                  ? `回收站 ${preview.backup.trashExamples.length}；草稿 ${preview.backup.draft === null ? 0 : 1}；含设置。`
+                  : '仅所选牌例，不含草稿、回收站或设置；不能覆盖恢复或作为安全备份。'}
               </p>
               <p>
-                合并只增加牌例、回收站和规则快照，保留本地唯一草稿与设置；同名与重复导入均产生新记录。要使用文件中的草稿与设置，请选择覆盖恢复。
+                {preview.backup.scope === 'full'
+                  ? '合并只增加牌例、回收站和规则快照，保留本地唯一草稿与设置。要使用文件中的草稿与设置，请选择覆盖恢复。'
+                  : '合并仅增加所选牌例和必要规则快照，不改变本地草稿、回收站和设置。'}
               </p>
               <p>此备份可能已导入过；重复导入不会覆盖，但可能产生重复记录。</p>
-              <p>
-                覆盖恢复会替换本地牌例、回收站、草稿、设置与规则快照。先生成并回读校验当前安全备份；取消、失败或文件不一致则不覆盖。
-              </p>
+              {preview.backup.scope === 'full' && (
+                <p>
+                  覆盖恢复会替换本地牌例、回收站、草稿、设置与规则快照。先生成并回读校验当前安全备份；取消、失败或文件不一致则不覆盖。
+                </p>
+              )}
               {preview.kind === 'backup' &&
-                (['merge', 'restore'] as const).map((mode) => (
+                (preview.backup.scope === 'full'
+                  ? (['merge', 'restore'] as const)
+                  : (['merge'] as const)
+                ).map((mode) => (
                   <button
                     key={mode}
                     disabled={busy}

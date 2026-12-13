@@ -1,5 +1,10 @@
 import type { DataTransferPort } from '../../application/data-transfer/ports';
-import { parseBackupData, type BackupData } from '../../schemas/data-transfer/file-schema';
+import {
+  parseBackupData,
+  selectedDataSchema,
+  type BackupData,
+} from '../../schemas/data-transfer/file-schema';
+import type { SavedExampleRecord } from '../../application/examples/persistence-models';
 import {
   parseDraftRecord,
   parseRuleSnapshot,
@@ -106,6 +111,64 @@ export class DexieDataTransfer implements DataTransferPort {
     });
     this.baselines.set(data, this.stamp(raw));
     return data;
+  }
+  async listSaved(): Promise<readonly SavedExampleRecord[]> {
+    this.input.storage.requirePersistence();
+    return persistenceOperation(
+      async () => (await this.input.db.savedExamples.toArray()).map(parseSavedExample),
+      this.input.storage,
+    );
+  }
+  async readSelected(expected: readonly SavedExampleRecord[]) {
+    this.input.storage.requirePersistence();
+    if (!expected.length || new Set(expected.map((r) => r.id)).size !== expected.length)
+      throw new Error('EXPORT_EMPTY_OR_DUPLICATE_SELECTION');
+    const db = this.input.db;
+    return db
+      .transaction('r', db.savedExamples, db.ruleSnapshots, async () => {
+        const records = [];
+        const snapshots = new Map<string, ReturnType<typeof parseRuleSnapshot>>();
+        for (const original of expected) {
+          const raw = await db.savedExamples.get(original.id);
+          if (raw === undefined) throw new Error('EXPORT_SELECTION_CHANGED');
+          const record = parseSavedExample(raw);
+          if (canonicalPersistence(record) !== canonicalPersistence(original))
+            throw new Error('EXPORT_SELECTION_CHANGED');
+          records.push(record);
+          const candidates = (
+            await db.ruleSnapshots
+              .where('[ruleRef.ruleId+ruleRef.ruleVersion]')
+              .equals([record.ruleRef.ruleId, record.ruleRef.ruleVersion])
+              .toArray()
+          ).map(parseRuleSnapshot);
+          const matching = candidates.filter(
+            (s) => s.payload.manifest.contentHash === record.resultSnapshot.display.ruleContentHash,
+          );
+          const snapshot = matching[0];
+          if (!snapshot) throw new Error('EXPORT_SNAPSHOT_MISSING');
+          if (
+            matching.some(
+              (s) => canonicalPersistence(s.payload) !== canonicalPersistence(snapshot.payload),
+            )
+          )
+            throw new Error('EXPORT_SNAPSHOT_CONFLICT');
+          snapshots.set(
+            canonicalPersistence([snapshot.ruleRef, snapshot.payload.manifest.contentHash]),
+            snapshot,
+          );
+        }
+        return selectedDataSchema.parse({
+          savedExamples: records,
+          ruleSnapshots: [...snapshots.values()],
+        });
+      })
+      .catch((error: unknown) => {
+        if (error instanceof Error && error.message.startsWith('EXPORT_')) throw error;
+        return persistenceOperation(
+          () => Promise.reject(error instanceof Error ? error : new Error('EXPORT_STORAGE_FAILED')),
+          this.input.storage,
+        );
+      });
   }
   async commit(data: BackupData, expected: BackupData, mode: 'merge' | 'restore'): Promise<void> {
     this.input.storage.requirePersistence();

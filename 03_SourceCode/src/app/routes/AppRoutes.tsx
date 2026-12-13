@@ -12,6 +12,7 @@ import { replayOnboarding } from '../../application/preferences';
 import { PersistencePanel } from '../../features/saved-examples/PersistencePanel';
 import { TrashExamplesPage } from '../../pages/saved-examples/TrashExamplesPage';
 import { SharePage } from '../../pages/share/SharePage';
+import { ExportDisclosure } from '../../features/data-transfer/ExportDisclosure';
 
 export type AppRoutesProps = Readonly<{
   calculatorStore?: CalculatorStore | undefined;
@@ -27,6 +28,9 @@ export function AppRoutes({
   const store = calculatorRuntime?.store ?? calculatorStore;
   return (
     <>
+      {calculatorRuntime?.exportDisclosure && (
+        <ExportDisclosure service={calculatorRuntime.exportDisclosure} />
+      )}
       {calculatorRuntime?.persistence !== undefined && (
         <PersistencePanel persistence={calculatorRuntime.persistence} />
       )}

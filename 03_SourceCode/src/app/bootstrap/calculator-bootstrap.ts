@@ -83,6 +83,10 @@ import {
 } from '../../application/data-transfer/data-transfer-service';
 import { DexieDataTransfer } from '../../infrastructure/db/dexie-data-transfer';
 import { browserFileExport, sha256Integrity } from '../../infrastructure/data-transfer/json-files';
+import {
+  createExportDisclosure,
+  type ExportDisclosureService,
+} from '../../application/data-transfer/export-disclosure';
 
 export type CalculatorRuntime = Readonly<{
   store: CalculatorStore;
@@ -99,6 +103,7 @@ export type CalculatorRuntime = Readonly<{
   savedExamples: SavedExampleService;
   share?: ShareService;
   dataTransfer?: DataTransferService;
+  exportDisclosure?: ExportDisclosureService;
   persistence?: Readonly<{
     storage: StorageCapability;
     drafts: DraftController;
@@ -224,6 +229,7 @@ export function loadCalculatorRuntime(): Promise<CalculatorRuntime> {
     });
     draftRef.current = draftController;
     await draftController.start();
+    const exportDisclosure = createExportDisclosure(browserFileExport, sha256Integrity);
     const dataTransfer = createDataTransferService({
       calculator: store,
       rules: ruleRepository,
@@ -245,7 +251,7 @@ export function loadCalculatorRuntime(): Promise<CalculatorRuntime> {
         now: () => Date.now(),
         id: () => crypto.randomUUID(),
       }),
-      files: browserFileExport,
+      files: exportDisclosure.port,
       integrity: sha256Integrity,
       engineVersion: ENGINE_VERSION,
       canUseRule: (rule) =>
@@ -295,7 +301,7 @@ export function loadCalculatorRuntime(): Promise<CalculatorRuntime> {
       canUseRule: (rule) =>
         canUseHistoricalRule(rule, ENGINE_VERSION, commonSimpleCapabilityRegistry),
       isEngineError: () => engineErrorRecovery.getState().status === 'error',
-      singleExampleExport: { files: browserFileExport, integrity: sha256Integrity },
+      singleExampleExport: { files: exportDisclosure.port, integrity: sha256Integrity },
     });
     return Object.freeze({
       store,
@@ -311,6 +317,7 @@ export function loadCalculatorRuntime(): Promise<CalculatorRuntime> {
       savedExamples,
       share,
       dataTransfer,
+      exportDisclosure,
       persistence: { storage, drafts: draftController, history },
       readyAnalysisService,
       engineErrorRecovery,

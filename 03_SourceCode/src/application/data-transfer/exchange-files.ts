@@ -11,6 +11,12 @@ import {
   integritySchema,
   type BackupData,
   type FullBackup,
+  type BackupFile,
+  type ReadableBackup,
+  type SelectedData,
+  selectedBackupSchema,
+  backupFileSchema,
+  legacyFullBackupSchema,
   type SingleExampleFile,
 } from '../../schemas/data-transfer/file-schema';
 import { parseExternalJson } from '../../schemas/external-input/resources';
@@ -121,6 +127,7 @@ export async function createFullBackup(
       {
         ...data,
         format: 'mahjong-backup',
+        scope: 'full',
         version: BACKUP_FORMAT_VERSION,
         appVersion: APP_VERSION,
         exportedAt: now,
@@ -133,7 +140,7 @@ export type FilePreview = Readonly<{
   kind: 'single' | 'backup' | 'read-only';
   raw: string;
   single: SingleExampleFile | null;
-  backup: FullBackup | null;
+  backup: ReadableBackup | null;
   warning: string | null;
 }>;
 const envelope = z
@@ -150,7 +157,8 @@ export async function inspectFile(text: string, integrity: IntegrityPort): Promi
     throw new Error('FILE_INTEGRITY_FAILED');
   const expected =
     header.format === 'mahjong-example' ? SINGLE_EXAMPLE_FORMAT_VERSION : BACKUP_FORMAT_VERSION;
-  if (header.version !== expected)
+  const legacy = header.format === 'mahjong-backup' && header.version === 1;
+  if (header.version !== expected && !legacy)
     return Object.freeze({
       kind: 'read-only',
       raw: text,
@@ -176,7 +184,14 @@ export async function inspectFile(text: string, integrity: IntegrityPort): Promi
     assertCalculatorRule(parsed.calculator, ruleFromSnapshot(parsed.ruleSnapshot));
     return Object.freeze({ kind: 'single', raw: text, single: parsed, backup: null, warning });
   }
-  const backup = fullOrReadOnly(() => fullBackupSchema.parse(content));
+  const backup = fullOrReadOnly(() =>
+    legacy
+      ? {
+          ...legacyFullBackupSchema.parse(content),
+          scope: 'full' as const,
+        }
+      : backupFileSchema.parse(content),
+  );
   if (backup === null)
     return Object.freeze({
       kind: 'read-only',
@@ -192,16 +207,19 @@ export async function inspectFile(text: string, integrity: IntegrityPort): Promi
   }
   for (const record of [
     ...backup.savedExamples,
-    ...backup.trashExamples,
-    ...(backup.draft?.editingOrigin ? [backup.draft.editingOrigin] : []),
+    ...(backup.scope === 'full' ? backup.trashExamples : []),
+    ...(backup.scope === 'full' && backup.draft?.editingOrigin ? [backup.draft.editingOrigin] : []),
   ]) {
     const snapshot = backup.ruleSnapshots.find(
-      (s) => s.payload.manifest.contentHash === record.resultSnapshot.display.ruleContentHash,
+      (s) =>
+        s.ruleRef.ruleId === record.ruleRef.ruleId &&
+        s.ruleRef.ruleVersion === record.ruleRef.ruleVersion &&
+        s.payload.manifest.contentHash === record.resultSnapshot.display.ruleContentHash,
     );
     if (snapshot === undefined) throw new Error('RULE_SNAPSHOT_MISSING');
     assertCalculatorRule(record.calculator, ruleFromSnapshot(snapshot.payload));
   }
-  if (backup.draft !== null) {
+  if (backup.scope === 'full' && backup.draft !== null) {
     const draft = backup.draft;
     const s = backup.ruleSnapshots.find(
       (s) =>
@@ -213,6 +231,27 @@ export async function inspectFile(text: string, integrity: IntegrityPort): Promi
     assertCalculatorRule(draft.calculator, ruleFromSnapshot(s.payload), true);
   }
   return Object.freeze({ kind: 'backup', raw: text, single: null, backup, warning });
+}
+export async function createSelectedBackup(
+  data: SelectedData,
+  integrity: IntegrityPort,
+  now: string,
+): Promise<BackupFile> {
+  return selectedBackupSchema.parse(
+    await withIntegrity(
+      {
+        format: 'mahjong-backup',
+        version: BACKUP_FORMAT_VERSION,
+        scope: 'selected',
+        exportedAt: now,
+        appVersion: APP_VERSION,
+        singleExampleFormatVersion: SINGLE_EXAMPLE_FORMAT_VERSION,
+        savedExamples: data.savedExamples,
+        ruleSnapshots: data.ruleSnapshots,
+      },
+      integrity,
+    ),
+  );
 }
 function fullOrReadOnly<T>(parse: () => T): T | null {
   try {
