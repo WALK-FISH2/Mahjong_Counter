@@ -1641,7 +1641,7 @@ Gate 证据：`docs/verification/m9/gate.md`
 
 ## T1001 实现结果文字 Formatter
 
-- 状态：TODO
+- 状态：DONE
 - 目标：简洁版/详细版，不依赖 DOM。
 - 依赖：M9
 - 测试：稳定文本
@@ -1649,7 +1649,7 @@ Gate 证据：`docs/verification/m9/gate.md`
 
 ## T1002 实现 Tile Unicode + 中文映射
 
-- 状态：TODO
+- 状态：DONE
 - 目标：复制牌面保持分组。
 - 依赖：T101、T1001
 - 测试：所有牌编码
@@ -1657,7 +1657,7 @@ Gate 证据：`docs/verification/m9/gate.md`
 
 ## T1003 定义 SharePayload Schema
 
-- 状态：TODO
+- 状态：DONE
 - 目标：只包含当前分享所需数据。
 - 依赖：T106、T612
 - 验收：contentType 只允许正式合法、不能胡、听牌/弃牌分析；`INCOMPLETE_CONTEXT`、Quick Calc、Needs Correction 和 Engine Error 均拒绝生成正式 Payload。
@@ -1666,7 +1666,7 @@ Gate 证据：`docs/verification/m9/gate.md`
 
 ## T1004 实现 Share Codec
 
-- 状态：TODO
+- 状态：DONE
 - 目标：Canonical JSON → DEFLATE → Base64URL。
 - 依赖：T1003
 - 测试：roundtrip/property test
@@ -1674,7 +1674,7 @@ Gate 证据：`docs/verification/m9/gate.md`
 
 ## T1005 实现分享前摘要
 
-- 状态：TODO
+- 状态：DONE
 - 目标：规则/版本/类型/结果层/调整/完整牌面。
 - 依赖：T1003
 - 测试：各种内容类型
@@ -1682,7 +1682,7 @@ Gate 证据：`docs/verification/m9/gate.md`
 
 ## T1006 实现打开分享内容流程
 
-- 状态：TODO
+- 状态：DONE
 - 目标：先校验，再 Replace Guard。
 - 依赖：T1004、T916
 - 测试：有 Draft 时不丢失
@@ -1690,7 +1690,7 @@ Gate 证据：`docs/verification/m9/gate.md`
 
 ## T1007 实现超长链接降级
 
-- 状态：TODO
+- 状态：DONE
 - 目标：超限改用单牌例 JSON。
 - 依赖：T1004
 - 测试：长度边界
@@ -1698,7 +1698,7 @@ Gate 证据：`docs/verification/m9/gate.md`
 
 ## T1008 定义完整备份 Schema
 
-- 状态：TODO
+- 状态：DONE
 - 目标：saved/trash/draft/settings/snapshots。
 - 依赖：T901～T918
 - 测试：Schema
@@ -1706,7 +1706,7 @@ Gate 证据：`docs/verification/m9/gate.md`
 
 ## T1009 实现完整备份导出
 
-- 状态：TODO
+- 状态：DONE
 - 目标：生成普通 JSON + format version + integrity。
 - 依赖：T1008
 - 测试：export roundtrip
@@ -1714,7 +1714,7 @@ Gate 证据：`docs/verification/m9/gate.md`
 
 ## T1010 实现单牌例导出
 
-- 状态：TODO
+- 状态：DONE
 - 目标：脱离设备可复现。
 - 依赖：T902、T914
 - 测试：另一个空 DB 导入
@@ -1722,7 +1722,7 @@ Gate 证据：`docs/verification/m9/gate.md`
 
 ## T1011 实现完整备份预览
 
-- 状态：TODO
+- 状态：DONE
 - 目标：导入前展示数量/版本/关键风险。
 - 依赖：T1008
 - 测试：正常/高版本
@@ -1730,7 +1730,7 @@ Gate 证据：`docs/verification/m9/gate.md`
 
 ## T1012 实现合并导入
 
-- 状态：TODO
+- 状态：DONE
 - 目标：外部 ID 重分配，不覆盖。
 - 依赖：T1011
 - 测试：同名、同 ID、重复导入
@@ -1738,7 +1738,7 @@ Gate 证据：`docs/verification/m9/gate.md`
 
 ## T1013 实现覆盖恢复安全备份
 
-- 状态：TODO
+- 状态：DONE
 - 目标：破坏性恢复前自动生成当前备份。
 - 依赖：T1009、T1011
 - 验收：当前完整备份成功生成并可校验后才允许覆盖恢复；备份失败或结果不明确时不得改变现有数据。
@@ -1748,7 +1748,7 @@ Gate 证据：`docs/verification/m9/gate.md`
 
 ## T1014 实现覆盖恢复事务
 
-- 状态：TODO
+- 状态：DONE
 - 目标：全量成功才 commit。
 - 依赖：T1013
 - 验收：所有导入数据通过校验并在同一事务完成后才 commit；中途异常完整 rollback，恢复前数据保持不变。
@@ -1758,7 +1758,7 @@ Gate 证据：`docs/verification/m9/gate.md`
 
 ## T1015 实现单牌例导入
 
-- 状态：TODO
+- 状态：DONE
 - 目标：预览→临时打开→主动保存。
 - 依赖：T1010
 - 测试：不自动进入 Saved
@@ -1766,7 +1766,7 @@ Gate 证据：`docs/verification/m9/gate.md`
 
 ## T1016 实现高版本兼容与只读降级
 
-- 状态：TODO
+- 状态：DONE
 - 目标：关键不兼容不猜测。
 - 依赖：T1008、T1010
 - 验收：未知非关键字段可安全忽略；关键不兼容只能进入明确只读状态，不重新计算、不覆盖当前数据且不静默丢弃字段。
@@ -1776,7 +1776,7 @@ Gate 证据：`docs/verification/m9/gate.md`
 
 ## T1017 实现外部数据安全限制
 
-- 状态：TODO
+- 状态：DONE
 - 目标：限制文件大小、深度、字段数、数组数等。
 - 依赖：T1003、T1008
 - 验收：所有超限或畸形 Payload 在隔离校验阶段被拒绝，不覆盖 Draft、不写入持久层、不执行外部内容。
@@ -1786,7 +1786,7 @@ Gate 证据：`docs/verification/m9/gate.md`
 
 ## T1018 实现选择性批量导出
 
-- 状态：TODO
+- 状态：DONE
 - 目标：导出用户明确选择的一组 Saved Example。
 - 依赖：T902、T1008
 - 验收：
@@ -1798,7 +1798,7 @@ Gate 证据：`docs/verification/m9/gate.md`
 
 ## T1019 实现普通 JSON 内容与保管责任提示
 
-- 状态：TODO
+- 状态：DONE
 - 目标：所有 Full/Selected/Single JSON 导出前展示一致的非加密与保管提示。
 - 依赖：T1009、T1010、T1018
 - 验收：提示文件内容范围、普通 JSON 未加密和用户保管责任；取消后不生成文件。
@@ -1807,11 +1807,13 @@ Gate 证据：`docs/verification/m9/gate.md`
 
 ### M10 Gate
 
-- [ ] T1001～T1019 完成
-- [ ] Share/Backup/Import roundtrip 通过
-- [ ] 导入失败不破坏现有数据
-- [ ] 超长分享不生成损坏 URL
-- [ ] Full / Selected Batch / Single Example 导出及 JSON 保管提示通过
+- [x] T1001～T1019 完成
+- [x] Share/Backup/Import roundtrip 通过
+- [x] 导入失败不破坏现有数据
+- [x] 超长分享不生成损坏 URL
+- [x] Full / Selected Batch / Single Example 导出及 JSON 保管提示通过
+
+Gate 证据：[M10 Gate：PASS](../verification/m10/gate.md)
 
 ---
 

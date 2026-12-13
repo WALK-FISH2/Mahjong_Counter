@@ -87,7 +87,9 @@ export function LocalDataSettings({ service }: Readonly<{ service: LocalDataMana
       )}
       {stage === 2 && (
         <ExampleDialog title="最后确认：清除本地数据" onClose={() => setStage(0)}>
-          <p>建议先导出完整备份。当前 M9 未接入真实备份适配器；选择导出如失败，将不会清除。</p>
+          <p>
+            建议先导出完整备份。导出失败或完整性校验失败，将不会清除。请确认下载文件已保存在设备中。
+          </p>
           <button className="primary-action" onClick={() => clear('export-first')}>
             先导出完整备份再清除
           </button>

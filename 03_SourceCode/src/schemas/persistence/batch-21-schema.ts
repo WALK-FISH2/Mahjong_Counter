@@ -41,7 +41,7 @@ export const draftRecordSchema = z
     )
       ctx.addIssue({ code: 'custom', message: 'Invalid transient edit target' });
   });
-const minimalRuleSchema = rulePackageDefinitionSchema
+export const minimalRuleSchema = rulePackageDefinitionSchema
   .omit({ encyclopedia: true })
   .superRefine((value, ctx) => {
     if (
